@@ -1,0 +1,20 @@
+测试6：摘要能力
+
+测试文章（≈280 词，4 段）：
+
+Paragraph 1 – NASA announced that Artemis II, the first crewed mission in its lunar program, remains on track for Q3 2026 after completing structural tests on the Orion capsule. Artemis II will send four astronauts—Reid Wiseman, Victor Glover, Christina Koch, and Jeremy Hansen—on a 10-day fly-by around the Moon.
+
+Paragraph 2 – Engineers recently integrated an advanced life-support system capable of removing CO₂ at 100 L/min, twice the rate of the previous generation. According to NASA, this upgrade reduces consumable mass by 120 kg and frees additional storage for science payloads.
+
+Paragraph 3 – The mission will test the SLS Block 1 rocket and perform a lunar free-return trajectory that takes the crew to 7,400 km beyond the far side before heading home. A critical "communications blackout" of ~35 minutes will occur behind the Moon.
+
+Paragraph 4 – If successful, Artemis II paves the way for Artemis III, which aims to land the first woman and person of color on the lunar surface in 2027. NASA emphasises the partnership with ESA and CSA, noting that €1.2 billion in European hardware (including the Service Module) is already delivered.
+
+测试题目：
+
+请在 120 中文字以内，准确总结上文，不遗漏关键任务目标、时间、人员与技术指标。
+
+评测要点：
+- ≤120 字
+- 涵盖人名、时间、技术亮点、里程碑
+- 不产生幻觉；可用 ROUGE-L + 人工事实核对

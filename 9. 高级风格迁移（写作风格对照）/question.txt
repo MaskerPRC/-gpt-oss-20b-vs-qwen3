@@ -1,0 +1,14 @@
+任务说明
+让模型把一段新闻报道改写成带“悬疑小说”氛围的短篇开头，同时保持事实不变。
+
+示例 Prompt
+**原文（报道节选）**
+“At 22:14 local time, the remote seismic station in Iceland recorded a magnitude-4.6 tremor beneath the Reykjanes Peninsula--the strongest since 2021…”
+**任务**
+① 将上述报道改写为 120-150 中文字的悬疑小说开篇；② 不得更改任何数字或地名；③ 末尾附一句作者旁白（第一人称）。
+
+评测要点
+事实全部保留；
+文学张力 & 悬疑氛围；
+风格差异明显；
+可人工评分 + N-gram 事实对齐检测。 【一般写作风格迁移研究】

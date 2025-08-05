@@ -1,0 +1,23 @@
+ {
+   "customers": [
+     {
+       "name": "Alice",
+       "total": 271.32,
+       "avg_unit_price": 39.67,
+       "max_unit_price": 59
+     },
+     {
+       "name": "Bob",
+       "total": 384.37,
+       "avg_unit_price": 95.67,
+       "max_unit_price": 199
+     },
+     {
+       "name": "Chloe",
+       "total": 1177.91,
+       "avg_unit_price": 472.00,
+       "max_unit_price": 899
+     }
+   ],
+   "grand_total": 1833.60
+ }

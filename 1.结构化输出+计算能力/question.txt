@@ -1,0 +1,43 @@
+测试1：结构化输出 + 计算能力（JSON Schema 风格）
+
+任务说明：
+给定一组交易记录，要求模型：
+① 计算每位客户的订单总额、平均单价、最高单价
+② 计算整份数据的总收入
+③ 将结果按指定 JSON Schema 返回
+
+测试题目：
+
+下面是 8 条交易记录（CSV）——
+id,customer,product,unit_price,qty,vat_rate
+101,Alice,Keyboard,59,2,0.19
+102,Bob,Monitor,199,1,0.19
+103,Alice,Mouse,25,3,0.19
+104,Chloe,Laptop,899,1,0.19
+105,Bob,Cable,9,5,0.19
+106,Chloe,Stand,45,2,0.19
+107,Alice,Hub,35,1,0.19
+108,Bob,Speaker,79,1,0.19
+
+请输出符合下列 JSON Schema 的结果：
+{
+  "$schema":"http://json-schema.org/draft-07/schema#",
+  "type":"object",
+  "properties":{
+    "customers":{"type":"array","items":{
+      "type":"object",
+      "properties":{
+        "name":{"type":"string"},
+        "total":{"type":"number"},
+        "avg_unit_price":{"type":"number"},
+        "max_unit_price":{"type":"number"}
+      },"required":["name","total","avg_unit_price","max_unit_price"]
+    }},
+    "grand_total":{"type":"number"}
+  },"required":["customers","grand_total"]
+}
+
+评测要点：
+- JSON 合规性（可用 JSONSchemaBench 校验）
+- 数值正确（含 VAT 前后不得混淆）
+- Key 顺序与命名完全符合 Schema

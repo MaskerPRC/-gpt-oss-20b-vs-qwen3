@@ -1,0 +1,2 @@
+qwen3-14b没有生成prompt模板，而是直接使用json格式进行回答，失败
+qwen3-30b-a3b正常生成了prompt模板，但是gpt-oss-20b的模板更符合题目要求，指令遵从比较强

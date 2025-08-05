@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title><!DOCTYPE html>
+    <html lang="en" dir="ltr">
+    <head>
+    <meta charset="utf-8">
+    <title>Learning Dashboard</title>
+  <style>
+    :root{--col-gap:1rem;--row-gap:1rem;color:#111;background:#fafafa;}
+    @media (prefers-color-scheme: dark){:root{color:#eee;background:#111;}}
+    body{margin:0;font-family:system-ui,Arial,Helvetica,sans-serif;}
+    header{display:flex;justify-content:space-between;align-items:center;padding:.8rem;gap:1rem;background:#ddd;color:#000;}
+    @media (prefers-color-scheme: dark){header{background:#222;color:#fff;}}
+    #search{flex:1;padding:.4rem;border:1px solid #ccc;border-radius:4px;}
+    #addForm{display:flex;gap:.4rem;}
+    #newTitle{flex:1;padding:.4rem;border:1px solid #ccc;border-radius:4px;}
+    #addBtn{padding:.4rem;border:none;background:#4caf50;color:#fff;border-radius:4px;}
+    #offline{display:none;background:#ffcc00;color:#000;padding:.4rem;text-align:center;}
+    #container{display:flex;gap:var(--col-gap);padding:var(--row-gap);height:calc(100vh-4rem);overflow-y:auto;}
+    .column{flex:1;display:flex;flex-direction:column;gap:var(--row-gap);background:#eaeaea;border-radius:4px;padding:.5rem;}
+    @media (prefers-color-scheme: dark){.column{background:#333;color:#fff;}}
+    .colHeader{font-weight:bold;text-align:center;}
+    .card{background:#fff;position:relative;border-radius:4px;padding:.6rem;cursor:grab;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+    @media (prefers-color-scheme: dark){.card{background:#555;color:#fff;}}
+    .card:focus{outline:2px solid #2196f3;}
+    .dragover{border:2px dashed #2196f3;}
+    .progress{height:4px;background:rgba(0,0,0,.3);position:relative;overflow:hidden;}
+    .progress::after{content:"";position:absolute;left:0;top:0;height:100%;width:0;background:#2196f3;transition:width .5s;}
+    .completed .progress::after{width:100%;}
+    .selected{box-shadow:0 0 0 3px #ff9800;}
+    .toolbar{display:flex;gap:.4rem;}
+    .toolbar button{padding:.2rem .6rem;border:none;background:#f44336;color:#fff;border-radius:4px;}
+  </style>
+</head>
+<body>
+<header>
+  <div class="toolbar">
+    <button id="delBtn" aria-label="Delete selected courses">🗑️</button>
+  </div>
+  <input type="text" id="search" placeholder="Search courses…" aria-label="Search courses">
+  <form id="addForm" aria-label="Add new course">
+    <input type="text" id="newTitle" placeholder="Course title" required>
+    <button id="addBtn" type="submit">Add</button>
+  </form>
+</header>
+<div id="offline" aria-live="polite">You are offline. Some features may be limited.</div>
+<div id="container" aria-live="polite" aria-atomic="true">
+  <section class="column" data-status="inprogress" aria-label="In progress">
+    <h2 class="colHeader">In progress</h2>
+  </section>
+  <section class="column" data-status="completed" aria-label="Completed">
+    <h2 class="colHeader">Completed</h2>
+  </section>
+</div>
+
+<script>
+  (() => {
+    /* --------- State & Helpers --------- */
+    const STORAGE = 'courses';
+    let courses = []; // {id,title,status,order}
+    let shiftStart = null;
+
+    function save(){localStorage.setItem(STORAGE,JSON.stringify(courses));}
+    function load(){courses=JSON.parse(localStorage.getItem(STORAGE))||[];}
+    function createCard(c){ /* build DOM card */
+      const div=document.createElement('div');
+      div.className='card';
+      div.draggable=true;
+      div.dataset.id=c.id;
+      div.setAttribute('role','button');
+      div.setAttribute('aria-pressed','false');
+      div.setAttribute('tabindex','0');
+      div.tabIndex=0;
+      div.textContent=c.title;
+      if(c.status==='completed'){div.classList.add('completed');}
+      const prg=document.createElement('div');
+      prg.className='progress';div.append(prg);
+      return div;
+    }
+    function render(){
+      const container=document.getElementById('container');
+      container.innerHTML='';
+      ['inprogress','completed'].forEach(st=>{const col=container.querySelector(`[data-status="${st}"]`);col.appendChild(document.createElement('h2')).className='colHeader';col.appendChild(document.createElement('div')).className='list';});
+      // sort by order
+      courses.sort((a,b)=>a.order-b.order).forEach(c=>{
+        const card=createCard(c);
+        const col=document.querySelector(`[data-status="${c.status}"] .list`);
+        col.append(card);
+      });
+      attachEvents();
+    }
+    function attachEvents(){
+      const cards=document.querySelectorAll('.card');
+      cards.forEach(c=>{
+        c.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain',c.dataset.id);});
+        c.addEventListener('dragover',e=>{e.preventDefault();e.currentTarget.classList.add('dragover');});
+        c.addEventListener('dragleave',e=>{e.currentTarget.classList.remove('dragover');});
+        c.addEventListener('drop',e=>{e.preventDefault();e.currentTarget.classList.remove('dragover');const id=e.dataTransfer.getData('text/plain');moveCard(id,e.currentTarget.parentNode.parentNode.dataset.status);});
+        c.addEventListener('click',e=>{handleSelect(e,c);});
+        c.addEventListener('keydown',e=>{
+          if(e.key===' '||e.key==='Enter'){handleSelect(e,c);}
+        });
+      });
+      document.querySelectorAll('.column').forEach(col=>{
+        col.addEventListener('drop',e=>{e.preventDefault();e.currentTarget.classList.remove('dragover');}); // prevent default
+      });
+    }
+    function moveCard(id,targetStatus){
+      const card=document.querySelector(`.card[data-id="${id}"]`);
+      const oldStatus=card.parentNode.parentNode.dataset.status;
+      card.parentNode.parentNode.removeChild(card);
+      const targetCol=document.querySelector(`[data-status="${targetStatus}"] .list`);
+      targetCol.appendChild(card);
+      courses.forEach(c=>{if(c.id===id){c.status=targetStatus;break;}})
+      // Update order based on new position
+      const list=targetCol.children;
+      for(let i=0;i<list.length;i++){
+        const cid=list[i].dataset.id;
+        const cc=courses.find(c=>c.id===cid); if(cc) cc.order=i;
+      }
+      if(targetStatus==='completed'){card.classList.add('completed');}
+      else{card.classList.remove('completed');}
+      save();render();filter(); // re‑apply filter
+    }
+    /* --------- Selection --------- */
+    function handleSelect(e,card){
+      if(!shiftStart){shiftStart=card;card.classList.toggle('selected');return;}
+      const all=document.querySelectorAll('.card');
+      let startIndex=Array.from(all).indexOf(shiftStart);
+      let curIndex=Array.from(all).indexOf(card);
+      if(startIndex>curIndex)[startIndex,curIndex]=[curIndex,startIndex];
+      all.forEach((c,i)=>{c.classList.toggle('selected',i>=startIndex&&i<=curIndex);});
+    }
+    /* --------- Batch Delete --------- */
+    document.getElementById('delBtn').addEventListener('click',()=>{
+      const toDel=[...document.querySelectorAll('.card.selected')].map(c=>c.dataset.id);
+      courses=courses.filter(c=>!toDel.includes(c.id));
+      save();render();shiftStart=null;
+    });
+
+    /* --------- Add Course --------- */
+    document.getElementById('addForm').addEventListener('submit',e=>{
+      e.preventDefault();
+      const title=document.getElementById('newTitle').value.trim();
+      if(!title)return;
+      const id=Date.now().toString();
+      courses.push({id,title,status:'inprogress',order:0});
+      save();render();
+      document.getElementById('newTitle').value='';
+    });
+
+    /* --------- Search Filter --------- */
+    const search=document.getElementById('search');
+    search.addEventListener('input',filter);
+    function filter(){
+      const val=search.value.trim().toLowerCase();
+      document.querySelectorAll('.card').forEach(c=>{
+        c.style.display=c.textContent.toLowerCase().includes(val)?'' :'none';
+      });
+    }
+
+    /* --------- Keyboard Shortcuts --------- */
+    document.addEventListener('keydown',e=>{
+      if(e.target.tagName==='INPUT' || e.target.tagName==='TEXTAREA')return;
+      if(e.key==='n' || e.key==='N'){document.getElementById('newTitle').focus();}
+      if(e.key==='f' || e.key==='F'){search.focus();}
+    });
+
+    /* --------- Offline Banner --------- */
+    const offlineBanner=document.getElementById('offline');
+    function updateOnline(){offlineBanner.style.display= navigator.onLine?'none':'block';}
+    window.addEventListener('online',updateOnline);
+    window.addEventListener('offline',updateOnline);
+    updateOnline();
+
+    /* --------- Initial Load --------- */
+    load();render();
+  })();
+</script>
+</body>
+</html></title>
+</head>
+<body>
+
+</body>
+</html>

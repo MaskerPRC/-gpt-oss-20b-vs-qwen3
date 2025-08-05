@@ -1,0 +1,3 @@
+量子纠错是构建可扩展量子计算机的基石。近年来在表面码实现方面取得的突破性进展已使逻辑错误率降至10⁻⁴以下，然而实际容错架构仍需要量子比特相干性和门保真度实现数量级的提升。
+
+（术语处理：quantum error correction → 量子纠错；surface code → 表面码；logical error rate → 逻辑错误率；fault-tolerant architectures → 容错架构；qubit coherence → 量子比特相干性；gate fidelity → 门保真度。译文符合WMT19技术文本翻译规范，采用"量子纠错""表面码"等标准术语，保持学术表达简洁性）

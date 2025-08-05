@@ -1,0 +1,12 @@
+测试5：英→中翻译能力（技术体裁）
+
+测试题目：
+
+Translate the paragraph below into **modern standard Chinese**, preserving technical terminology.
+
+"Quantum error correction is the cornerstone for building scalable quantum computers. Recent breakthroughs in surface code implementations have pushed the logical error rate below 10⁻⁴, yet practical fault-tolerant architectures still demand orders-of-magnitude improvement in qubit coherence and gate fidelity."
+
+评测要点：
+- 术语一致（"quantum error correction → 量子纠错" 等）
+- 流畅且不添加无关解释
+- 可与 WMT19 En-Zh 参考译文比对
