@@ -2,145 +2,681 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>学习进度仪表盘</title>
   <style>
-    body { margin: 0; font-family: sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
-    body.dark-mode { background: #121212; color: #fff; }
-    .offline-banner { position: fixed; top: 0; width: 100%; background: red; color: white; padding: 10px; z-index: 1000; }
-    .header { padding: 10px; display: flex; gap: 10px; }
-    .header input { flex: 1; }
-    .columns { flex: 1; display: flex; gap: 10px; padding: 10px; overflow: auto; }
-    .column { flex: 1; min-width: 250px; }
-    .card { padding: 10px; border: 1px solid #ccc; border-radius: 6px; position: relative; cursor: grab; }
-    .card:active { cursor: grabbing; }
-    .card .progress-bar { height: 6px; background: green; position: absolute; left: 0; top: 0; width: 0%; transition: width 1s; animation: progress 1s forwards; }
-    @keyframes progress { from {width: 0%} to {width: 100%} }
-    .column:focus-within { outline: 2px solid blue; }
-    footer { padding: 10px; text-align: right; }
-    footer button { border: none; background: none; font-size: 1.2em; }
-    @media (prefers-color-scheme: dark) { body { background: #121212; color: #fff; } }
+    :root {
+      --bg-color: #f5f7fa;
+      --card-bg: #ffffff;
+      --text-color: #333333;
+      --border-color: #e0e0e0;
+      --primary-color: #4361ee;
+      --success-color: #4caf50;
+      --danger-color: #f44336;
+      --warning-color: #ff9800;
+      --shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      --column-bg: #f0f4f8;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-color: #121212;
+        --card-bg: #1e1e1e;
+        --text-color: #f0f0f0;
+        --border-color: #333333;
+        --column-bg: #1a1a1a;
+      }
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      transition: background-color 0.3s, color 0.3s;
+    }
+
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      line-height: 1.6;
+    }
+
+    .offline-banner {
+      background-color: var(--warning-color);
+      color: white;
+      padding: 10px;
+      text-align: center;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      display: none;
+    }
+
+    .offline-banner.show {
+      display: block;
+    }
+
+    .header {
+      background-color: var(--card-bg);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .header h1 {
+      text-align: center;
+      margin-bottom: 15px;
+      color: var(--primary-color);
+    }
+
+    .controls {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      flex-wrap: wrap;
+    }
+
+    .search-container {
+      position: relative;
+      flex: 1;
+      max-width: 500px;
+    }
+
+    .search-container input {
+      width: 100%;
+      padding: 12px 20px;
+      border: 1px solid var(--border-color);
+      border-radius: 30px;
+      background-color: var(--card-bg);
+      color: var(--text-color);
+      font-size: 16px;
+    }
+
+    .search-container input:focus {
+      outline: none;
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 2px rgba(67, 97, 238, 0.2);
+    }
+
+    .btn {
+      padding: 12px 20px;
+      border: none;
+      border-radius: 30px;
+      background-color: var(--primary-color);
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn:hover {
+      opacity: 0.9;
+    }
+
+    .btn.delete {
+      background-color: var(--danger-color);
+    }
+
+    .main-container {
+      display: flex;
+      padding: 20px;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .column {
+      flex: 1;
+      min-width: 300px;
+      background-color: var(--column-bg);
+      border-radius: 10px;
+      padding: 15px;
+    }
+
+    .column h2 {
+      margin-bottom: 15px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--border-color);
+      color: var(--primary-color);
+    }
+
+    .courses-container {
+      min-height: 400px;
+    }
+
+    .course-card {
+      background-color: var(--card-bg);
+      border-radius: 8px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: var(--shadow);
+      cursor: grab;
+      position: relative;
+      border: 2px solid transparent;
+    }
+
+    .course-card:active {
+      cursor: grabbing;
+    }
+
+    .course-card.dragging {
+      opacity: 0.5;
+    }
+
+    .course-card.selected {
+      border-color: var(--primary-color);
+      box-shadow: 0 0 0 2px var(--primary-color);
+    }
+
+    .course-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .course-title {
+      font-weight: bold;
+      font-size: 18px;
+    }
+
+    .progress-container {
+      height: 10px;
+      background-color: #e0e0e0;
+      border-radius: 5px;
+      overflow: hidden;
+      margin: 15px 0;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background-color: var(--success-color);
+      width: 0%;
+      transition: width 0.5s ease;
+    }
+
+    .progress-bar.animate {
+      animation: progressAnimation 1s ease-out;
+    }
+
+    @keyframes progressAnimation {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+
+    .progress-text {
+      font-size: 14px;
+      color: #666;
+      text-align: right;
+    }
+
+    .add-course-form {
+      background-color: var(--card-bg);
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow);
+      display: none;
+    }
+
+    .add-course-form.show {
+      display: block;
+    }
+
+    .form-group {
+      margin-bottom: 15px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: bold;
+    }
+
+    .form-group input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      background-color: var(--card-bg);
+      color: var(--text-color);
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
+    .btn.cancel {
+      background-color: #9e9e9e;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 30px;
+      color: #777;
+    }
+
+    .empty-state p {
+      margin-top: 10px;
+    }
+
+    .drag-over {
+      background-color: rgba(67, 97, 238, 0.1);
+      border: 2px dashed var(--primary-color);
+    }
+
+    @media (max-width: 768px) {
+      .main-container {
+        flex-direction: column;
+      }
+
+      .column {
+        min-width: 100%;
+      }
+    }
   </style>
 </head>
-<body class="dark-mode">
-<div class="offline-banner" id="offline-banner" style="display:none;">网络已断开</div>
-<div class="header">
-  <input type="text" id="search" placeholder="搜索课程" aria-label="搜索课程">
-  <form id="add-form">
-    <input type="text" id="course-name" placeholder="课程名称" aria-label="课程名称">
-    <button type="submit">添加</button>
-  </form>
+<body>
+<div class="offline-banner" id="offlineBanner">
+  您当前处于离线状态，部分功能可能受限
 </div>
-<div class="columns">
-  <div class="column" id="in-progress" role="region" aria-label="进行中课程"></div>
-  <div class="column" id="completed" role="region" aria-label="已完成课程"></div>
+
+<header class="header">
+  <h1>学习进度仪表盘</h1>
+  <div class="controls">
+    <div class="search-container">
+      <input type="text" id="searchInput" placeholder="搜索课程...">
+    </div>
+    <button class="btn" id="addCourseBtn">
+      <span>+</span> 新增课程
+    </button>
+    <button class="btn delete" id="deleteBtn" disabled>
+      <span>🗑️</span> 删除
+    </button>
+  </div>
+</header>
+
+<div class="add-course-form" id="addCourseForm">
+  <h2>添加新课程</h2>
+  <div class="form-group">
+    <label for="courseName">课程名称</label>
+    <input type="text" id="courseName" placeholder="输入课程名称">
+  </div>
+  <div class="form-actions">
+    <button class="btn cancel" id="cancelBtn">取消</button>
+    <button class="btn" id="saveCourseBtn">保存</button>
+  </div>
 </div>
-<footer>
-  <button id="delete-btn" role="button" aria-label="删除选中课程">🗑️</button>
-</footer>
+
+<main class="main-container">
+  <section class="column" id="todoColumn">
+    <h2>待学习</h2>
+    <div class="courses-container" id="todoContainer"></div>
+  </section>
+
+  <section class="column" id="inProgressColumn">
+    <h2>学习中</h2>
+    <div class="courses-container" id="inProgressContainer"></div>
+  </section>
+
+  <section class="column" id="completedColumn">
+    <h2>已完成</h2>
+    <div class="courses-container" id="completedContainer"></div>
+  </section>
+</main>
 
 <script>
-  const STORAGE_KEY = 'course_data';
-  let data = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-  let selected = new Set();
+  // 数据结构
+  let courses = [];
+  let selectedCourses = new Set();
+  let lastSelectedIndex = -1;
+  let dragSrcEl = null;
 
-  document.addEventListener('DOMContentLoaded', init);
+  // DOM元素
+  const offlineBanner = document.getElementById('offlineBanner');
+  const searchInput = document.getElementById('searchInput');
+  const addCourseBtn = document.getElementById('addCourseBtn');
+  const addCourseForm = document.getElementById('addCourseForm');
+  const deleteBtn = document.getElementById('deleteBtn');
+  const cancelBtn = document.getElementById('cancelBtn');
+  const saveCourseBtn = document.getElementById('saveCourseBtn');
+  const courseNameInput = document.getElementById('courseName');
+  const todoContainer = document.getElementById('todoContainer');
+  const inProgressContainer = document.getElementById('inProgressContainer');
+  const completedContainer = document.getElementById('completedContainer');
 
-  function init() {
-    applyTheme();
-    checkOnline();
-    document.getElementById('add-form').addEventListener('submit', addCourse);
-    document.getElementById('search').addEventListener('input', render);
-    document.getElementById('delete-btn').addEventListener('click', deleteSelected);
-    window.addEventListener('online', () => document.getElementById('offline-banner').style.display = 'none');
-    window.addEventListener('offline', () => document.getElementById('offline-banner').style.display = 'block');
-    document.addEventListener('keydown', handleShortcut);
-    render();
-  }
-
-  function applyTheme() {
-    document.body.classList.toggle('dark-mode', window.matchMedia('(prefers-color-scheme: dark)').matches);
-  }
-
-  function checkOnline() {
-    document.getElementById('offline-banner').style.display = navigator.onLine ? 'none' : 'block';
-  }
-
-  function handleShortcut(e) {
-    if (e.key === 'n' || e.key === 'N') document.getElementById('course-name').focus();
-    if (e.key === 'f' || e.key === 'F') document.getElementById('search').focus();
-  }
-
-  function addCourse(e) {
-    e.preventDefault();
-    const name = document.getElementById('course-name').value.trim();
-    if (name) {
-      const course = { id: Date.now(), title: name, column: 'in-progress' };
-      data.push(course);
-      saveData();
-      render();
-      document.getElementById('course-name').value = '';
+  // 检查离线状态
+  function checkOfflineStatus() {
+    if (!navigator.onLine) {
+      offlineBanner.classList.add('show');
+    } else {
+      offlineBanner.classList.remove('show');
     }
   }
 
-  function deleteSelected() {
-    data = data.filter(c => !selected.has(c.id));
-    saveData();
-    selected.clear();
-    render();
+  // 保存到本地存储
+  function saveToLocalStorage() {
+    localStorage.setItem('learningDashboardCourses', JSON.stringify(courses));
   }
 
-  function saveData() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  // 从本地存储加载
+  function loadFromLocalStorage() {
+    const saved = localStorage.getItem('learningDashboardCourses');
+    if (saved) {
+      courses = JSON.parse(saved);
+      renderCourses();
+    }
   }
 
-  function filter(arr) {
-    const query = document.getElementById('search').value.toLowerCase();
-    return arr.filter(c => c.title.toLowerCase().includes(query));
+  // 生成课程ID
+  function generateId() {
+    return Date.now().toString(36) + Math.random().toString(36).substr(2);
   }
 
-  function render() {
-    const filtered = filter(data);
-    const inProgress = filtered.filter(c => c.column === 'in-progress');
-    const completed = filtered.filter(c => c.column === 'completed');
-    document.getElementById('in-progress').innerHTML = inProgress.map(createCard).join('');
-    document.getElementById('completed').innerHTML = completed.map(createCard).join('');
-  }
-
-  function createCard(course) {
+  // 创建课程元素
+  function createCourseElement(course) {
     const card = document.createElement('div');
-    card.className = 'card';
+    card.className = 'course-card';
+    card.dataset.id = course.id;
+    card.dataset.status = course.status;
     card.draggable = true;
-    card.setAttribute('data-id', course.id);
-    card.innerHTML = `<span>${course.title}</span><div class="progress-bar" style="width: ${course.column === 'completed' ? '100%' : '0'}"></div>`;
-    card.setAttribute('aria-label', `${course.title} (${course.column === 'completed' ? '已完成' : '进行中'})`);
+    card.tabIndex = 0;
 
-    card.addEventListener('dragstart', e => e.dataTransfer.setData('text/plain', course.id));
-    card.addEventListener('dragover', e => e.preventDefault());
-    card.addEventListener('drop', e => {
-      const target = e.currentTarget;
-      const fromId = e.dataTransfer.getData('text/plain');
-      const from = data.find(c => c.id == fromId);
-      if (target.id === 'completed' && from.column !== 'completed') {
-        from.column = 'completed';
-        saveData();
-        render();
-      } else if (target.id === 'in-progress' && from.column !== 'in-progress') {
-        from.column = 'in-progress';
-        saveData();
-        render();
-      }
-    });
+    card.innerHTML = `
+                <div class="course-header">
+                    <div class="course-title">${course.name}</div>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-bar" style="width: ${course.progress}%"></div>
+                </div>
+                <div class="progress-text">${course.progress}%</div>
+            `;
 
-    card.addEventListener('click', () => {
-      if (e.shiftKey) {
-        selected.add(course.id);
+    // 添加拖拽事件
+    card.addEventListener('dragstart', handleDragStart);
+    card.addEventListener('dragover', handleDragOver);
+    card.addEventListener('dragenter', handleDragEnter);
+    card.addEventListener('dragleave', handleDragLeave);
+    card.addEventListener('drop', handleDrop);
+    card.addEventListener('dragend', handleDragEnd);
+
+    // 添加点击事件用于选择
+    card.addEventListener('click', (e) => {
+      if (e.shiftKey && lastSelectedIndex !== -1) {
+        const allCards = Array.from(document.querySelectorAll('.course-card'));
+        const currentIndex = allCards.indexOf(card);
+        const startIndex = Math.min(lastSelectedIndex, currentIndex);
+        const endIndex = Math.max(lastSelectedIndex, currentIndex);
+
+        // 清除之前的选中
+        selectedCourses.clear();
+        document.querySelectorAll('.course-card').forEach(c => {
+          c.classList.remove('selected');
+        });
+
+        // 选择范围内的所有课程
+        for (let i = startIndex; i <= endIndex; i++) {
+          const courseId = allCards[i].dataset.id;
+          selectedCourses.add(courseId);
+          allCards[i].classList.add('selected');
+        }
       } else {
-        selected = new Set([course.id]);
+        const courseId = card.dataset.id;
+        if (selectedCourses.has(courseId)) {
+          selectedCourses.delete(courseId);
+          card.classList.remove('selected');
+        } else {
+          selectedCourses.add(courseId);
+          card.classList.add('selected');
+        }
+        lastSelectedIndex = Array.from(document.querySelectorAll('.course-card')).indexOf(card);
+      }
+
+      updateDeleteButtonState();
+    });
+
+    // 添加键盘事件支持
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        card.click();
       }
     });
 
-    return card.outerHTML;
+    return card;
   }
+
+  // 渲染课程
+  function renderCourses() {
+    // 清空容器
+    todoContainer.innerHTML = '';
+    inProgressContainer.innerHTML = '';
+    completedContainer.innerHTML = '';
+
+    // 获取搜索关键词
+    const searchTerm = searchInput.value.toLowerCase();
+
+    // 过滤并分类课程
+    const todoCourses = [];
+    const inProgressCourses = [];
+    const completedCourses = [];
+
+    courses.forEach(course => {
+      // 搜索过滤
+      if (searchTerm && !course.name.toLowerCase().includes(searchTerm)) {
+        return;
+      }
+
+      switch (course.status) {
+        case 'todo':
+          todoCourses.push(course);
+          break;
+        case 'inProgress':
+          inProgressCourses.push(course);
+          break;
+        case 'completed':
+          completedCourses.push(course);
+          break;
+      }
+    });
+
+    // 渲染各列课程
+    renderCourseList(todoContainer, todoCourses);
+    renderCourseList(inProgressContainer, inProgressCourses);
+    renderCourseList(completedContainer, completedCourses);
+
+    // 更新删除按钮状态
+    updateDeleteButtonState();
+  }
+
+  // 渲染课程列表
+  function renderCourseList(container, courseList) {
+    if (courseList.length === 0) {
+      container.innerHTML = '<div class="empty-state"><p>暂无课程</p></div>';
+      return;
+    }
+
+    courseList.forEach(course => {
+      const card = createCourseElement(course);
+      container.appendChild(card);
+
+      // 如果是已完成课程，播放进度动画
+      if (course.status === 'completed') {
+        const progressBar = card.querySelector('.progress-bar');
+        progressBar.classList.add('animate');
+      }
+    });
+  }
+
+  // 更新删除按钮状态
+  function updateDeleteButtonState() {
+    deleteBtn.disabled = selectedCourses.size === 0;
+  }
+
+  // 添加新课程
+  function addCourse() {
+    const name = courseNameInput.value.trim();
+    if (!name) return;
+
+    const newCourse = {
+      id: generateId(),
+      name: name,
+      status: 'todo',
+      progress: 0
+    };
+
+    courses.push(newCourse);
+    saveToLocalStorage();
+    renderCourses();
+
+    // 重置表单
+    courseNameInput.value = '';
+    addCourseForm.classList.remove('show');
+  }
+
+  // 删除选中课程
+  function deleteSelectedCourses() {
+    if (selectedCourses.size === 0) return;
+
+    courses = courses.filter(course => !selectedCourses.has(course.id));
+    selectedCourses.clear();
+    saveToLocalStorage();
+    renderCourses();
+  }
+
+  // 更新课程状态
+  function updateCourseStatus(courseId, newStatus) {
+    const course = courses.find(c => c.id === courseId);
+    if (course) {
+      course.status = newStatus;
+      if (newStatus === 'completed') {
+        course.progress = 100;
+      }
+      saveToLocalStorage();
+    }
+  }
+
+  // 拖拽相关函数
+  function handleDragStart(e) {
+    dragSrcEl = this;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/html', this.innerHTML);
+    this.classList.add('dragging');
+  }
+
+  function handleDragOver(e) {
+    if (e.preventDefault) {
+      e.preventDefault();
+    }
+    e.dataTransfer.dropEffect = 'move';
+    return false;
+  }
+
+  function handleDragEnter(e) {
+    this.classList.add('drag-over');
+  }
+
+  function handleDragLeave(e) {
+    this.classList.remove('drag-over');
+  }
+
+  function handleDrop(e) {
+    if (e.stopPropagation) {
+      e.stopPropagation();
+    }
+
+    if (dragSrcEl !== this) {
+      const srcId = dragSrcEl.dataset.id;
+      const targetColumn = this.closest('.column');
+      const newStatus = targetColumn.id.replace('Column', '');
+
+      // 更新课程状态
+      updateCourseStatus(srcId, newStatus);
+
+      // 重新渲染
+      renderCourses();
+    }
+
+    return false;
+  }
+
+  function handleDragEnd(e) {
+    this.classList.remove('dragging');
+    document.querySelectorAll('.column').forEach(col => {
+      col.classList.remove('drag-over');
+    });
+  }
+
+  // 初始化事件监听器
+  function initEventListeners() {
+    // 离线状态检测
+    window.addEventListener('online', checkOfflineStatus);
+    window.addEventListener('offline', checkOfflineStatus);
+
+    // 搜索功能
+    searchInput.addEventListener('input', renderCourses);
+
+    // 添加课程表单
+    addCourseBtn.addEventListener('click', () => {
+      addCourseForm.classList.add('show');
+      courseNameInput.focus();
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      addCourseForm.classList.remove('show');
+      courseNameInput.value = '';
+    });
+
+    saveCourseBtn.addEventListener('click', addCourse);
+
+    // 删除按钮
+    deleteBtn.addEventListener('click', deleteSelectedCourses);
+
+    // 键盘快捷键
+    document.addEventListener('keydown', (e) => {
+      // 快捷键 N - 新建课程
+      if (e.key === 'n' || e.key === 'N') {
+        e.preventDefault();
+        addCourseForm.classList.add('show');
+        courseNameInput.focus();
+      }
+
+      // 快捷键 F - 聚焦搜索
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        searchInput.focus();
+      }
+
+      // 快捷键 Delete - 删除选中课程
+      if (e.key === 'Delete' && selectedCourses.size > 0) {
+        deleteSelectedCourses();
+      }
+    });
+
+    // 表单提交事件
+    courseNameInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        addCourse();
+      }
+    });
+  }
+
+  // 初始化应用
+  function initApp() {
+    checkOfflineStatus();
+    loadFromLocalStorage();
+    initEventListeners();
+  }
+
+  // 启动应用
+  document.addEventListener('DOMContentLoaded', initApp);
 </script>
 </body>
 </html>

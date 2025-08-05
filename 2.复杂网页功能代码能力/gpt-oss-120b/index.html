@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="js">
+<head>
+  <meta charset="UTF-8">
+  <title>学习进度仪表盘</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    :root{
+      --bg:#fafafa;--fg:#111;--card:#fff;--border:#ddd;
+      --accent:#0066ff;--focus:#ffcc00;
+    }
+    @media (prefers-color-scheme:dark){
+      :root{
+        --bg:#111;--fg:#eee;--card:#222;--border:#555;--accent:#3399ff;--focus:#ffcc00;
+      }
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font:14px/1.4 system-ui,sans-serif;background:var(--bg);color:var(--fg);}
+    header{
+      background:#0066ff;color:#fff;padding:.5rem 1rem;
+      display:flex;align-items:center;justify-content:space-between;
+    }
+    #offlineBanner{display:none;background:#b71c1c;color:#fff;padding:.3rem 1rem;text-align:center;}
+    main{display:flex;gap:1rem;padding:1rem;overflow-x:auto;}
+    .column{
+      flex:1;min-width:260px;background:#f0f0f0;padding:.5rem;border-radius:4px;
+    }
+    .column h2{margin:0 0 .5rem;font-size:1.1rem;}
+    .list{list-style:none;margin:0;padding:0}
+    .card{
+      background:var(--card);border:1px solid var(--border);border-radius:4px;
+      padding:.5rem;margin:.3rem 0;cursor:grab;position:relative;
+    }
+    .card[draggable="true"]{user-select:none}
+    .card.dragging{opacity:.5}
+    .card.completed .bar{animation:load 1.2s forwards}
+    .bar{
+      position:absolute;bottom:0;left:0;height:4px;background:var(--accent);
+      width:0;
+    }
+    @keyframes load{to{width:100%}}
+    .card.selected{outline:2px solid var(--focus);outline-offset:2px}
+    button{border:none;background:var(--accent);color:#fff;padding:.3rem .6rem;border-radius:3px;cursor:pointer}
+    button:hover{background:#004fcc}
+    .modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.5);
+      display:none;align-items:center;justify-content:center}
+    .modal[open]{display:flex}
+    .modal form{background:var(--card);padding:1rem;border-radius:5px;width:280px}
+    .modal label{display:block;margin:.5rem 0}
+    input,button{font:inherit;width:100%}
+  </style>
+</head>
+<body>
+<header>
+  <h1>学习进度仪表盘</h1>
+  <div>
+    <input id="search" type="search" placeholder="搜索课程…" aria-label="搜索课程" style="margin-right:.5rem">
+    <button id="newBtn" aria-label="新增课程">＋ 新建</button>
+  </div>
+</header>
+<div id="offlineBanner" role="alert">您当前处于离线状态</div>
+<main>
+  <section class="column" data-col="todo" aria-labelledby="todoLbl">
+    <h2 id="todoLbl">待开始</h2>
+    <ul class="list" role="list"></ul>
+  </section>
+  <section class="column" data-col="progress" aria-labelledby="progLbl">
+    <h2 id="progLbl">进行中</h2>
+    <ul class="list" role="list"></ul>
+  </section>
+  <section class="column" data-col="done" aria-labelledby="doneLbl">
+    <h2 id="doneLbl">已完成</h2>
+    <ul class="list" role="list"></ul>
+  </section>
+</main>
+
+<!-- New‑course modal -->
+<div class="modal" id="newModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <form id="newForm">
+    <h2 id="modalTitle">新增课程</h2>
+    <label>课程名称 <input name="title" required aria-required="true"></label>
+    <button type="submit">添加</button>
+  </form>
+</div>
+
+<script>
+  (() => {
+    const STORAGE = 'courses';
+    const cols = {todo:'待开始',progress:'进行中',done:'已完成'};
+    const listEls = {}; // column → UL
+    const selected = new Set();
+    const data = JSON.parse(localStorage.getItem(STORAGE)||'[]');
+
+    // ---- DOM cache ----
+    document.querySelectorAll('.column').forEach(sec=>{
+      listEls[sec.dataset.col]=sec.querySelector('.list');
+    });
+    const search = document.getElementById('search');
+    const newBtn = document.getElementById('newBtn');
+    const newModal = document.getElementById('newModal');
+    const newForm = document.getElementById('newForm');
+    const offlineBanner = document.getElementById('offlineBanner');
+
+    // ---- Helpers ----
+    const save =()=>localStorage.setItem(STORAGE,JSON.stringify(data));
+    const render =()=>{ // clear & rebuild
+      for(const col in listEls) listEls[col].innerHTML='';
+      data.forEach(c=> {
+        const li=document.createElement('li');
+        li.className='card';
+        li.draggable='true';
+        li.dataset.id=c.id;
+        li.textContent=c.title;
+        li.tabIndex=0;
+        li.setAttribute('role','listitem');
+        li.setAttribute('aria-grabbed','false');
+        li.setAttribute('aria-label',c.title);
+        if(c.column==='done'){
+          const bar=document.createElement('div');bar.className='bar';
+          li.appendChild(bar);
+          li.classList.add('completed');
+        }
+        // selection
+        li.addEventListener('click',e=>{
+          if(e.shiftKey){
+            li.classList.toggle('selected');
+            selected.has(c.id)?selected.delete(c.id):selected.add(c.id);
+          }
+        });
+        // DnD
+        li.addEventListener('dragstart',e=>{
+          e.dataTransfer.setData('text/plain',c.id);
+          li.classList.add('dragging');
+          li.setAttribute('aria-grabbed','true');
+        });
+        li.addEventListener('dragend',()=>{li.classList.remove('dragging');li.setAttribute('aria-grabbed','false');});
+        listEls[c.column].appendChild(li);
+      });
+      filter(search.value);
+    };
+    const filter =txt=>{
+      const q=txt.trim().toLowerCase();
+      document.querySelectorAll('.card').forEach(card=>{
+        const match=card.textContent.toLowerCase().includes(q);
+        card.style.display=match?'':'none';
+      });
+    };
+    const moveCard = (id, toCol, beforeId=null)=>{
+      const c=data.find(o=>o.id===id);
+      if(!c) return;
+      c.column=toCol;
+      if(toCol==='done' && !c.completed){
+        c.completed=true;
+      }
+      // reorder array
+      const idx=data.indexOf(c);
+      data.splice(idx,1);
+      if(beforeId){
+        const beforeIdx=data.findIndex(o=>o.id===beforeId);
+        data.splice(beforeIdx,0,c);
+      } else data.push(c);
+      save();render();
+    };
+
+    // ---- Drag & Drop on column level ----
+    Object.entries(listEls).forEach(([col,ul])=>{
+      ul.addEventListener('dragover',e=>e.preventDefault());
+      ul.addEventListener('drop',e=>{
+        e.preventDefault();
+        const id=e.dataTransfer.getData('text/plain');
+        const targetCard=e.target.closest('.card');
+        const beforeId=targetCard?targetCard.dataset.id:null;
+        moveCard(id,col,beforeId);
+      });
+    });
+
+    // ---- Search filter ----
+    search.addEventListener('input',e=>filter(e.target.value));
+
+    // ---- New‑course modal ----
+    newBtn.onclick=()=>newModal.setAttribute('open','');
+    newForm.onsubmit=e=>{
+      e.preventDefault();
+      const title=newForm.title.value.trim();
+      if(!title) return;
+      const obj={id:'c'+Date.now(),title,column:'todo',completed:false};
+      data.push(obj);save();render();
+      newForm.reset();newModal.removeAttribute('open');
+    };
+    newModal.addEventListener('click',e=>{if(e.target===newModal) newModal.removeAttribute('open');});
+
+    // ---- Delete selected ----
+    const delBtn=document.createElement('button');
+    delBtn.textContent='🗑 删除';
+    delBtn.title='删除已选择的课程 (Shift+Click 多选)';
+    delBtn.style.marginLeft='1rem';
+    delBtn.onclick=()=>{
+      if(selected.size===0) return;
+      for(const id of selected) {
+        const idx=data.findIndex(o=>o.id===id);
+        if(idx>-1) data.splice(idx,1);
+      }
+      selected.clear();save();render();
+    };
+    document.querySelector('header div').appendChild(delBtn);
+
+    // ---- Offline banner ----
+    const updateOnline=()=>offlineBanner.style.display = navigator.onLine?'none':'block';
+    window.addEventListener('online',updateOnline);
+    window.addEventListener('offline',updateOnline);
+    updateOnline();
+
+    // ---- Keyboard shortcuts ----
+    document.addEventListener('keydown',e=>{
+      if(e.target.tagName==='INPUT' || e.target.isContentEditable) return;
+      if(e.key==='n' || e.key==='N'){newModal.setAttribute('open','');}
+      if(e.key==='f' || e.key==='F'){search.focus();}
+    });
+
+    // ---- Initial render ----
+    render();
+  })();
+</script>
+</body>
+</html>
